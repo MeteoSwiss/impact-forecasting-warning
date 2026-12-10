@@ -48,5 +48,12 @@ dependencies:
   - xarray>=2025.6
   - xlrd>=2.0
   - xlsxwriter>=3.2
+  # Dependencies of this package (pyproject.toml) that are not on conda-forge,
+  # installed here so that a Renku image is complete without `pip install`.
   - pip:
-    - git+https://github.com/CLIMADA-project/climada_python.git@develop
+    # CLIMADA develop, pinned to a commit so builds are reproducible.
+    # To update: git ls-remote https://github.com/CLIMADA-project/climada_python.git refs/heads/develop
+    - climada @ git+https://github.com/CLIMADA-project/climada_python.git@4baccfa7223b1d92a4482975c908cd3e83a9044d
+    - earthkit-data>=0.20.0,<0.21.0
+    - meteodata-lab>=0.7.2,<0.8.0
+    - SRTM.py>=0.3.0,<0.4.0
