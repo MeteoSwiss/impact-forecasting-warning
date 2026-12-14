@@ -79,10 +79,16 @@ cat > "${HOME}/.config/climada.conf" <<CONF
 CONF
 
 # 4. Population data (GPW v4) from the data connector, where CLIMADA expects it.
+#    Data connectors are mounted in the work folder. Apps do not set
+#    RENKU_MOUNT_DIR (it defaults to /workspace), so also look in ~/work.
 gpw="${data}/climada/data/gpw-v4-population-count-rev11_2020_30_sec_tif"
-if [[ -d "${work}/polybox-schmide" && ! -e "${gpw}" ]]; then
-  ln -s "${work}/polybox-schmide" "${gpw}"
-elif [[ ! -d "${work}/polybox-schmide" ]]; then
+connector=""
+for d in "${work}" "${HOME}/work"; do
+  if [[ -d "${d}/polybox-schmide" ]]; then connector="${d}/polybox-schmide"; break; fi
+done
+if [[ -z "${connector}" ]]; then
   log "data connector polybox-schmide is not mounted: population data unavailable"
+elif [[ ! -e "${gpw}" ]]; then
+  ln -s "${connector}" "${gpw}"
 fi
 exit 0
