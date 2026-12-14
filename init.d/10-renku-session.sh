@@ -36,6 +36,14 @@ venv="${RENKU_WORKING_DIR:-${work}}/.venv"
 if [[ -x "${venv}/bin/python" ]]; then
   python="${venv}/bin/python"
   { printf 'PATH = "%s"\n' "${venv}/bin:${PATH}" >&3; } 2>/dev/null || true
+  # eccodes-cosmo-resources (used by meteodata-lab) looks for its GRIB
+  # definitions under the running Python's prefix, i.e. the virtualenv:
+  # link them from the conda environment where they are installed.
+  cosmo_defs="${prefix}/share/eccodes-cosmo-resources"
+  if [[ -d "${cosmo_defs}" && ! -e "${venv}/share/eccodes-cosmo-resources" ]]; then
+    mkdir -p "${venv}/share" && ln -s "${cosmo_defs}" "${venv}/share/eccodes-cosmo-resources" \
+      || log "could not link the COSMO GRIB definitions into ${venv}"
+  fi
 fi
 site="$("${python}" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"
 if [[ -n "${code}" && -w "${site}" ]]; then
