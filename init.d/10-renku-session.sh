@@ -22,11 +22,22 @@ done
 #    or from the copy in the image when the repository is not cloned
 #    (e.g. in a job). A .pth file needs no build step and also works with
 #    `python -I`.
+#    The image's conda environment is read-only in a session. The builder
+#    creates a writable virtualenv on top of it (.venv in the working
+#    directory), used by terminals and the Jupyter kernel: the .pth goes
+#    there, and the virtualenv comes first on PATH so that non-interactive
+#    commands (e.g. a job) use the same Python.
 code=""
 for d in "${work}/impact-forecasting-warning" "${CNB_APP_DIR:-}" /workspace/source /workspace; do
   if [[ -n "${d}" && -d "${d}/impact_forecasting_warning" ]]; then code="${d}"; break; fi
 done
-site="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"
+python="python"
+venv="${RENKU_WORKING_DIR:-${work}}/.venv"
+if [[ -x "${venv}/bin/python" ]]; then
+  python="${venv}/bin/python"
+  { printf 'PATH = "%s"\n' "${venv}/bin:${PATH}" >&3; } 2>/dev/null || true
+fi
+site="$("${python}" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"
 if [[ -n "${code}" && -w "${site}" ]]; then
   echo "${code}" > "${site}/impact_forecasting_warning_source.pth"
 else
