@@ -2,11 +2,21 @@
 # Prepare a Renku session for impact-forecasting-warning, at every start.
 # Replaces the manual `bash scripts/setup-renku-session.sh`.
 #
-# Renku runs init.d scripts before the session opens. This script must be
-# quick and must never stop the session from starting: problems are logged.
+# Renku runs init.d scripts before the session opens (also in jobs and apps).
+# This script must be quick and must never stop the session from starting:
+# problems are logged.
 
 work="${RENKU_MOUNT_DIR:-$HOME/work}"
 log() { echo "renku-session: $*" >&2; }
+
+# Writable folder for CLIMADA data and results. Sessions and jobs have a
+# persistent, writable work folder; apps do not (their work folder only holds
+# the data connectors), so they use a folder in $HOME instead.
+data="${work}"
+if ! mkdir -p "${data}" 2>/dev/null || [[ ! -w "${data}" ]]; then
+  data="${HOME}/.local/share/impact-forecasting-warning"
+  mkdir -p "${data}" 2>/dev/null || log "no writable folder for CLIMADA data (${work}, ${data})"
+fi
 
 # 1. GDAL and PROJ data. Conda sets these when an environment is activated,
 #    but Renku images never activate it. Exported to the session via fd 3.
@@ -48,24 +58,28 @@ fi
 site="$("${python}" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"
 if [[ -n "${code}" && -w "${site}" ]]; then
   echo "${code}" > "${site}/impact_forecasting_warning_source.pth"
+elif [[ -n "${code}" ]]; then
+  # No writable site-packages (e.g. in an app, which has no virtualenv):
+  # fall back to PYTHONPATH, which works except with `python -I`.
+  { printf 'PYTHONPATH = "%s"\n' "${code}${PYTHONPATH:+:${PYTHONPATH}}" >&3; } 2>/dev/null || true
 else
-  log "could not make impact_forecasting_warning importable (code: '${code}', site-packages: '${site}')"
+  log "could not find the impact_forecasting_warning code"
 fi
 
-# 3. CLIMADA configuration: data and results in the persistent session folder.
-mkdir -p "${HOME}/.config" "${work}/climada/data" "${work}/results"
+# 3. CLIMADA configuration: data and results in the writable folder.
+mkdir -p "${HOME}/.config" "${data}/climada/data" "${data}/results"
 cat > "${HOME}/.config/climada.conf" <<CONF
 {
     "local_data": {
-        "system": "${work}/climada/data",
-        "demo": "${work}/climada/demo/data",
-        "save_dir": "${work}/results"
+        "system": "${data}/climada/data",
+        "demo": "${data}/climada/demo/data",
+        "save_dir": "${data}/results"
     }
 }
 CONF
 
 # 4. Population data (GPW v4) from the data connector, where CLIMADA expects it.
-gpw="${work}/climada/data/gpw-v4-population-count-rev11_2020_30_sec_tif"
+gpw="${data}/climada/data/gpw-v4-population-count-rev11_2020_30_sec_tif"
 if [[ -d "${work}/polybox-schmide" && ! -e "${gpw}" ]]; then
   ln -s "${work}/polybox-schmide" "${gpw}"
 elif [[ ! -d "${work}/polybox-schmide" ]]; then
